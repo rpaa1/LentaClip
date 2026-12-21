@@ -1,0 +1,24 @@
+#pragma code_page(65001)
+1 ICON "lenta.ico"
+1 VERSIONINFO
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041904B0"
+    BEGIN
+      VALUE "FileDescription", "Лента — буфер обмена\0"
+      VALUE "ProductName", "Лента\0"
+      VALUE "FileVersion", "0.2.0\0"
+      VALUE "ProductVersion", "0.2.0\0"
+      VALUE "OriginalFilename", "LentaClip.exe\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0419, 1200
+  END
+END
+

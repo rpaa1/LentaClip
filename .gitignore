@@ -1,0 +1,15 @@
+/target/
+/.vs/
+/.idea/
+/.vscode/
+*.exe
+*.pdb
+*.log
+*.dat
+*.tmp
+*.bak
+*.gif
+.env
+.env.*
+Desktop.ini
+Thumbs.db
