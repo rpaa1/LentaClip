@@ -64,7 +64,7 @@ impl App {
             let color = if hot { BLUE } else { INK };
             if a == Act::WinV {
                 let alt = if self.alt.is_empty() {
-                    "Можно открыть значком в трее".into()
+                    "Лента открывается и через значок у часов".into()
                 } else {
                     format!("Запасное сочетание   {}", self.alt)
                 };
@@ -114,7 +114,7 @@ impl App {
         let info = y + (h - 93 - y - 36) / 2;
         c.text(
             R(20, info, W - 40, 18),
-            "Лента шифрует историю на этом ПК. Фильтр может",
+            "Лента хранит историю на этом ПК в зашифрованном виде.",
             13,
             400,
             SUB,
@@ -122,7 +122,7 @@ impl App {
         );
         c.text(
             R(20, info + 18, W - 40, 18),
-            "пропустить пароль. Для секретных данных включите паузу.",
+            "Перед копированием пароля нажмите «Приостановить».",
             13,
             400,
             SUB,
@@ -152,7 +152,7 @@ impl App {
         let count = self.hist.items.iter().filter(|i| !i.pinned).count();
         c.text(
             R(34, y + 50, w, 23),
-            &format!("Записей вне избранного   {count} из {}", self.hist.limit()),
+            &format!("Сейчас в истории   {count} из {}", self.hist.limit()),
             14,
             400,
             SUB,
@@ -204,11 +204,11 @@ impl App {
         } else if drop > 0 {
             (
                 removal_notice(drop),
-                "В избранном всё останется. Восстановить удалённые записи не получится.",
+                "Избранное останется. Удалённые записи вернуть нельзя.",
                 RED,
             )
         } else {
-            ("Избранное не входит в лимит".into(), "При заполнении истории новые записи заменят самые старые. Для недавних записей доступно до 32 МБ.", BLUE)
+            ("Избранное не входит в лимит".into(), "Когда история заполнится, новые записи заменят самые старые. На историю отведено 32 МиБ.", BLUE)
         };
         c.text(R(34, y + 149, w, 24), &title, 14, 600, color, LEFT);
         c.para(R(34, y + 180, w, 72), detail, 14, SUB, LEFT);
@@ -225,7 +225,7 @@ impl App {
 
     pub(super) fn apply_limit(&mut self) {
         if self.hist.load_failed {
-            self.toast("История недоступна. Файл не изменён");
+            self.toast("Не удалось открыть историю. Запись на паузе");
             return;
         }
         let Some(n) = parse_limit(&self.draft) else {
@@ -248,7 +248,7 @@ impl App {
         self.restore();
         self.rebuild(false);
         self.dirty();
-        self.toast("Лимит истории изменён");
+        self.toast("Новый лимит сохранён");
     }
 }
 

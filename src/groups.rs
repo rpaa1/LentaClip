@@ -9,6 +9,16 @@ pub(super) struct MovePlan {
     deleted: Vec<u64>,
 }
 
+fn records(n: usize) -> String {
+    let noun = match (n % 100, n % 10) {
+        (11..=14, _) => "записей",
+        (_, 1) => "запись",
+        (_, 2..=4) => "записи",
+        _ => "записей",
+    };
+    format!("{n} {noun}")
+}
+
 impl App {
     pub(super) fn group_ids(&self) -> Vec<usize> {
         let q = self.query.trim().to_lowercase();
@@ -57,7 +67,7 @@ impl App {
                 if self.query.is_empty() {
                     "Создайте первую папку"
                 } else {
-                    "Папок не найдено"
+                    "Такой папки нет"
                 },
                 17,
                 600,
@@ -66,7 +76,7 @@ impl App {
             );
             c.para(
                 R(56, y + 81, W - 112, 55),
-                "У каждой папки есть свой лимит. Добавляйте записи через меню «В папку».",
+                "Например, «Адреса». Чтобы добавить запись, нажмите «…» на карточке и выберите «В папку».",
                 13,
                 SUB,
                 CENTER,
@@ -100,7 +110,7 @@ impl App {
         c.block(R(0, b, W, 53), PAPER);
         c.text(
             R(8, b, W - 16, 52),
-            "Откройте папку для настройки лимита",
+            "Откройте папку, чтобы задать лимит",
             13,
             400,
             SUB,
@@ -266,9 +276,9 @@ impl App {
         if bulk {
             self.chosen.clear();
             self.selecting = false;
-            self.toast("Записи перемещены в папку");
+            self.toast("Готово");
         } else if confirmed {
-            self.toast("Изменения применены");
+            self.toast("Готово");
         }
         self.dirty();
         self.rebuild(bulk);
@@ -348,7 +358,18 @@ impl App {
                     }
                 }
                 if !self.hist.create_folder(s.clone()) {
-                    self.toast("Введите уникальное название папки");
+                    self.toast(if s.is_empty() {
+                        "Введите название папки"
+                    } else if self
+                        .hist
+                        .folders
+                        .iter()
+                        .any(|f| f.to_lowercase() == s.to_lowercase())
+                    {
+                        "Такая папка уже есть. Назовите её иначе"
+                    } else {
+                        "Не удалось создать папку"
+                    });
                     return;
                 }
                 if !ids.is_empty() {
@@ -369,7 +390,7 @@ impl App {
                 self.hist.items.retain(|i| !self.chosen.contains(&i.id));
                 self.selecting = false;
                 self.chosen.clear();
-                self.toast("Выбранные записи удалены из Ленты");
+                self.toast("Выбранные записи удалены");
             }
             Edit::GroupLimit => {
                 let Ok(n @ 0..=1000) = s.parse::<usize>() else {
@@ -404,17 +425,17 @@ impl App {
             let title = if p.target.is_some() {
                 "Папка заполнена"
             } else {
-                "Снять звезду?"
+                "Убрать из избранного?"
             };
             c.text(R(33, 102, W - 66, 36), title, 18, 600, INK, LEFT);
             let detail = if let Some(name) = &p.target {
-                format!("Добавить в папку «{}» выбранные записи ({})? Самые старые записи потеряют звезду и перейдут в обычную историю. Затронуто записей — {}.", name.chars().take(24).collect::<String>(), p.ids.len(), p.unpinned.len())
+                format!("Добавить {} в папку «{}»? Чтобы освободить место, Лента вернёт в историю {} из этой папки, начиная с самых старых.", records(p.ids.len()), name.chars().take(24).collect::<String>(), records(p.unpinned.len()))
             } else {
-                "Запись больше не будет защищена от автоматической очистки истории.".into()
+                "Запись вернётся в общую историю. Если места не хватит, Лента удалит самые старые записи.".into()
             };
             c.para(R(33, 151, W - 66, 98), &detail, 14, INK, LEFT);
             if !p.deleted.is_empty() {
-                let warning = format!("История переполнена. Безвозвратно удалится записей — {}. Файлы на диске останутся.", p.deleted.len());
+                let warning = format!("В истории не хватит места. Лента удалит {} навсегда. Файлы на диске останутся.", records(p.deleted.len()));
                 c.para(R(33, 256, W - 66, 82), &warning, 14, RED, LEFT);
             }
             self.button(c, R(33, 355, 162, 36), "Отмена", Act::Cancel, false);
@@ -432,9 +453,9 @@ impl App {
             return;
         }
         let (title,desc,button)=match self.edit{
-        Edit::GroupLimit=>("Лимит папки",format!("«{}»  ·  {}\nВведите от 1 до 1000 или 0 без лимита. Старые записи вернутся в общую историю, где действует её лимит.",self.folder.chars().take(26).collect::<String>(),self.quota(&self.folder)),if self.limit_confirm.is_some(){"Подтвердить"}else{"Сохранить"}),
-        Edit::DropGroup=>("Удалить папку?",format!("Папка «{}» исчезнет. Записи останутся в избранном.",self.folder),"Удалить папку"),
-        _=>("Удалить записи?",format!("Выбрано записей — {}. Они исчезнут из Ленты, в том числе из папок и избранного. Файлы на диске останутся на месте.",self.chosen.len()),"Удалить")
+        Edit::GroupLimit=>("Лимит папки",format!("«{}»  ·  {}\nУкажите от 1 до 1000 записей или 0, чтобы снять лимит. При заполнении папки старые записи вернутся в историю.",self.folder.chars().take(26).collect::<String>(),self.quota(&self.folder)),if self.limit_confirm.is_some(){"Подтвердить"}else{"Сохранить"}),
+        Edit::DropGroup=>("Удалить папку?",format!("Лента удалит папку «{}». Все записи останутся в избранном.",self.folder),"Удалить папку"),
+        _=>("Удалить записи?",format!("Лента удалит {} из истории, папок и избранного. Файлы на диске останутся.",records(self.chosen.len())),"Удалить")
     };
         c.rounded(R(15, 86, W - 30, 348), 12, PAPER, BORDER);
         c.text(R(33, 102, W - 66, 36), title, 18, 600, INK, LEFT);
@@ -456,11 +477,34 @@ impl App {
                     .hist
                     .impact(&[], Some(&self.folder), n)
                     .map_or(0, |(_, removed)| removed.len());
-                let warning = format!("Потеряют звезду — {}. Из-за лимита истории безвозвратно удалится записей — {}.", self.hist.count_folder_trim(&self.folder, n), deletes);
+                let moved = records(self.hist.count_folder_trim(&self.folder, n));
+                let warning = if deletes > 0 {
+                    format!("Лента вернёт в историю {moved}. Чтобы освободить место, она удалит {} навсегда.", records(deletes))
+                } else {
+                    format!("Лента вернёт в историю {moved}. Ничего не удалится.")
+                };
                 c.para(R(33, 302, W - 66, 52), &warning, 13, RED, LEFT);
             }
         }
         self.button(c, R(33, 372, 162, 36), "Отмена", Act::Cancel, false);
         self.button(c, R(205, 372, 194, 36), button, Act::Accept, true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::records;
+    #[test]
+    fn counts_in_dialogs() {
+        for (n, s) in [
+            (1, "1 запись"),
+            (12, "12 записей"),
+            (22, "22 записи"),
+            (101, "101 запись"),
+            (111, "111 записей"),
+            (1000, "1000 записей"),
+        ] {
+            assert_eq!(records(n), s);
+        }
     }
 }

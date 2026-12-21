@@ -68,11 +68,11 @@ fn agent() -> &'static ureq::Agent {
 // Do not include the query or any response body in UI or logging errors.
 fn message(e: ureq::Error) -> String {
     match e {
-        ureq::Error::StatusCode(429 | 503) => "Сервис занят. Повторите чуть позже.".into(),
-        ureq::Error::StatusCode(code) => format!("Сервис вернул ошибку HTTP {code}."),
-        ureq::Error::Timeout(_) => "Истекло время ожидания ответа.".into(),
-        ureq::Error::BodyExceedsLimit(_) => "Слишком большой ответ от сервиса.".into(),
-        _ => "Нет соединения с сервисом GIF.".into(),
+        ureq::Error::StatusCode(429 | 503) => "Сервис занят. Попробуйте чуть позже.".into(),
+        ureq::Error::StatusCode(code) => format!("Ошибка сервера (HTTP {code})."),
+        ureq::Error::Timeout(_) => "Сервер не ответил вовремя.".into(),
+        ureq::Error::BodyExceedsLimit(_) => "Ответ сервера слишком большой.".into(),
+        _ => "Не удалось подключиться. Проверьте интернет.".into(),
     }
 }
 
@@ -85,7 +85,7 @@ fn get(url: &str, max: u64, secs: u64) -> Result<Vec<u8>, String> {
         .call()
         .map_err(message)?;
     if response.status().as_u16() != 200 {
-        return Err("Сервис не вернул запрошенные данные.".into());
+        return Err("Сервер прислал пустой ответ.".into());
     }
     if response
         .headers()
@@ -94,7 +94,7 @@ fn get(url: &str, max: u64, secs: u64) -> Result<Vec<u8>, String> {
         .and_then(|v| v.parse::<u64>().ok())
         .is_some_and(|n| n > max)
     {
-        return Err("Превышен допустимый размер файла.".into());
+        return Err("Файл слишком большой.".into());
     }
     response
         .body_mut()
@@ -228,7 +228,7 @@ pub fn search(query: &str) -> Result<Vec<Gif>, String> {
         return Ok(vec![]);
     }
     if query.chars().count() > 100 || query.chars().any(char::is_control) {
-        return Err("Введите поисковую фразу до 100 знаков.".into());
+        return Err("Введите запрос длиной до 100 знаков.".into());
     }
     // Common short Russian queries have far fewer matches on Commons.
     let term = match query.to_lowercase().as_str() {
@@ -256,7 +256,7 @@ pub fn search(query: &str) -> Result<Vec<Gif>, String> {
                 std::thread::sleep(Duration::from_millis(1100));
                 continue;
             }
-            return Err("Wikimedia не выполнила поиск. Попробуйте ещё раз.".into());
+            return Err("Поиск на Wikimedia не сработал. Попробуйте ещё раз.".into());
         }
         let Some(pages) = v["query"]["pages"].as_array() else {
             return Ok(vec![]);
@@ -318,11 +318,11 @@ fn is_animation(bytes: &[u8]) -> Option<bool> {
 
 pub fn download(url: &str) -> Result<Vec<u8>, String> {
     if !allowed(url, false) {
-        return Err("Недопустимый адрес GIF.".into());
+        return Err("Ссылка на GIF не подходит.".into());
     }
     let data = get(url, MAX_GIF, 16)?;
     if is_animation(&data) != Some(true) {
-        return Err("Не удалось получить анимированный GIF.".into());
+        return Err("Не удалось загрузить анимацию.".into());
     }
     Ok(data)
 }

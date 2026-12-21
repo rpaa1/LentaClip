@@ -49,14 +49,14 @@ impl App {
         self.restore();
         let fg = unsafe { GetForegroundWindow() };
         if !self.valid() || (!fg.is_null() && fg != self.hwnd && fg != self.target) {
-            self.toast("Сначала поставьте курсор в поле ввода");
+            self.toast("Сначала выберите место для вставки");
             return;
         }
         if self.pending.len() >= 12
             || n > 0 && !self.pending.is_empty()
             || (!self.pending.is_empty() && !data.dib.is_empty())
         {
-            self.toast("Дождитесь вставки");
+            self.toast("Вставка ещё не закончилась");
             return;
         }
         self.pending.push_back(Paste {
@@ -82,7 +82,7 @@ impl App {
         }
         if task.started.elapsed().as_millis() > 2300 || fg != task.target {
             self.pending.clear();
-            self.toast("Вставка отменена. Проверьте активное окно");
+            self.toast("Окно сменилось. Выберите запись ещё раз");
             return;
         }
         if let Some(last) = self.last_paste {
@@ -102,7 +102,7 @@ impl App {
                 return;
             }
             self.pending.clear();
-            self.toast("Буфер занят. Повторите щелчок");
+            self.toast("Буфер занят. Нажмите ещё раз");
             return;
         }
         self.seq = clipboard::sequence();
@@ -205,7 +205,7 @@ impl App {
                 if let Some(data) = joined(&self.hist, &self.queue, sep) {
                     self.send(data, true, self.queue.len())
                 } else {
-                    self.toast("Для сборки строки выберите только текст")
+                    self.toast("Соединить можно только текст")
                 }
             }
             Kind::Group => {
@@ -236,7 +236,7 @@ impl App {
                     2 => self.paste_id(id, true, 0),
                     3 => {
                         if self.preview {
-                            self.toast("Демонстрация без изменения буфера");
+                            self.toast("В деморежиме буфер остаётся как был");
                             return;
                         }
                         if let Some(it) = self.hist.get(id) {
@@ -291,7 +291,7 @@ impl App {
                     || input.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|'])
                     || input.eq_ignore_ascii_case(".exe")
                 {
-                    self.toast("Укажите имя приложения, например brave.exe");
+                    self.toast("Введите имя файла, например brave.exe");
                     return;
                 }
                 let mut name = input.to_lowercase();
@@ -377,7 +377,7 @@ impl App {
                 if self.hist.get(id).is_some_and(|it| it.pinned) {
                     self.request_move(vec![id], None);
                 } else if self.hist.impact(&[id], Some(""), 0).is_err() {
-                    self.toast("В избранном помещается до 1024 записей");
+                    self.toast("В избранном уже 1024 записи");
                 } else {
                     self.hist.toggle_pin(id);
                     self.rebuild(false);
@@ -402,7 +402,7 @@ impl App {
             Act::More(id) => self.more(id),
             Act::Pause => {
                 if self.hist.load_failed {
-                    self.toast("История недоступна. Файл не изменён");
+                    self.toast("Не удалось открыть историю. Запись на паузе");
                     return;
                 }
                 self.hist.paused = !self.hist.paused;
@@ -429,7 +429,7 @@ impl App {
                 }
                 self.hist.win_v = self.win_ok;
                 if enable && !self.win_ok {
-                    self.toast("Не удалось назначить Win + V")
+                    self.toast("Не удалось включить Win + V")
                 }
                 self.dirty();
             }
@@ -475,12 +475,12 @@ impl App {
                 if let Some(&id) = self.queue.first() {
                     self.paste_id(id, self.hist.plain, 1)
                 } else {
-                    self.toast("Сначала отметьте карточки")
+                    self.toast("Отметьте карточки в нужном порядке")
                 }
             }
             Act::Join => {
                 if self.queue.is_empty() {
-                    self.toast("Сначала отметьте карточки");
+                    self.toast("Отметьте карточки в нужном порядке");
                     return;
                 }
                 self.popup(

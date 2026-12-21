@@ -171,16 +171,16 @@ impl App {
         } else if !self.discover.animated && !self.discover.glyphs(&self.query).is_empty() {
             self.action(Act::Emoji(0))
         } else if self.discover.animated {
-            self.toast("Выберите эмодзи для вставки GIF")
+            self.toast("Выберите эмодзи для анимации")
         }
     }
     fn fetch_gifs(&mut self) {
         if self.preview {
-            self.toast("В деморежиме поиск в сети отключён");
+            self.toast("Поиск GIF доступен в обычном режиме");
             return;
         }
         if self.discover.fetching {
-            self.toast("Идёт поиск GIF");
+            self.toast("Уже ищем GIF…");
             return;
         }
         let term = self.query.trim().to_string();
@@ -190,7 +190,7 @@ impl App {
             return;
         }
         if term.chars().count() > 100 || term.chars().any(char::is_control) {
-            self.toast("Введите запрос до 100 знаков");
+            self.toast("Сократите запрос до 100 знаков");
             return;
         }
         self.discover.cancel();
@@ -234,7 +234,7 @@ impl App {
     }
     fn send_gif(&mut self, g: Gif) {
         if !clean_url(&g.url, false) {
-            self.toast("Некорректный адрес GIF");
+            self.toast("Ссылка на GIF не подходит");
             return;
         }
         if self.discover.as_link {
@@ -249,7 +249,7 @@ impl App {
             return;
         }
         if self.preview {
-            self.toast("В деморежиме загрузка GIF отключена");
+            self.toast("Загрузка GIF доступна в обычном режиме");
             return;
         }
         if self.discover.transfer.is_some() {
@@ -261,7 +261,7 @@ impl App {
         let target = self.target;
         let fg = unsafe { GetForegroundWindow() };
         if !self.valid() || (!fg.is_null() && fg != self.hwnd && fg != target) {
-            self.toast("Сначала поставьте курсор в поле ввода");
+            self.toast("Сначала выберите место для вставки");
             return;
         }
         let (tx, rx) = mpsc::channel();
@@ -284,7 +284,7 @@ impl App {
             started: Instant::now(),
         });
         self.timer(T_MEDIA, 45);
-        self.toast("Загрузка GIF…");
+        self.toast("Загружаем GIF…");
     }
     pub(super) fn receive_media(&mut self) {
         if !self.visible || self.tab < 4 || self.settings {
@@ -314,7 +314,7 @@ impl App {
                     self.discover.search = None;
                     if self.discover.fetching {
                         self.discover.fetching = false;
-                        self.discover.error = "Поиск прерван".into();
+                        self.discover.error = "Поиск прервался. Попробуйте ещё раз".into();
                     }
                 }
             }
@@ -333,7 +333,7 @@ impl App {
                 || task.pid == 0
                 || pid(fg) != task.pid
             {
-                self.toast("Окно изменилось. Вставка GIF отменена");
+                self.toast("Окно сменилось. Выберите GIF ещё раз");
             } else {
                 match task.result.try_recv() {
                     Ok(Ok(path)) => {
@@ -352,7 +352,7 @@ impl App {
                             && self.pending.back().is_some_and(|p| p.target != task.target)
                         {
                             self.pending.pop_back();
-                            self.toast("Окно изменилось. Вставка GIF отменена");
+                            self.toast("Окно сменилось. Выберите GIF ещё раз");
                         } else if self.pending.len() > old_len {
                             self.notice.clear();
                             self.redraw();
@@ -360,7 +360,7 @@ impl App {
                     }
                     Ok(Err(err)) => self.toast(&err),
                     Err(TryRecvError::Empty) => self.discover.transfer = Some(task),
-                    Err(TryRecvError::Disconnected) => self.toast("Загрузка GIF прервана"),
+                    Err(TryRecvError::Disconnected) => self.toast("Загрузка GIF прервалась"),
                 }
             }
         }
@@ -411,7 +411,7 @@ impl App {
             }
             Act::Attribution(i) => {
                 if self.preview {
-                    self.toast("Деморежим не меняет буфер");
+                    self.toast("В деморежиме буфер остаётся как был");
                     return;
                 }
                 let source = if i == NOTO {
@@ -429,7 +429,7 @@ impl App {
                         true,
                     ) {
                         self.seq = clipboard::sequence();
-                        self.toast("Ссылка на страницу источника скопирована");
+                        self.toast("Ссылка на источник скопирована");
                     } else {
                         self.toast("Не удалось скопировать ссылку")
                     }
@@ -506,7 +506,7 @@ impl App {
             self.media_empty(
                 c,
                 "\u{e721}",
-                "Эмодзи не найдены",
+                "Таких эмодзи нет",
                 "Попробуйте другое слово на русском или английском.",
             );
         } else {
@@ -545,9 +545,9 @@ impl App {
             c.text(
                 source,
                 if d.transfer.is_some() {
-                    "Загрузка GIF…"
+                    "Загружаем GIF…"
                 } else {
-                    "Скопировать источник"
+                    "Ссылка на источник"
                 },
                 13,
                 500,
@@ -557,7 +557,7 @@ impl App {
         } else {
             c.text(
                 R(174, bottom + 9, W - 191, 35),
-                &format!("{}   ·   Вставка по клику", list.len()),
+                &format!("{}   ·   Нажмите, чтобы вставить", list.len()),
                 13,
                 500,
                 SUB,
@@ -584,15 +584,15 @@ impl App {
         if d.fetching {
             self.media_empty(c, "\u{e895}", "Ищем GIF…", "Wikimedia Commons")
         } else if !d.error.is_empty() {
-            self.media_empty(c, "\u{e7ba}", "Поиск не выполнен", &d.error)
+            self.media_empty(c, "\u{e7ba}", "Не удалось найти GIF", &d.error)
         } else if d.submitted.is_empty() {
-            self.media_empty(c,"\u{e721}","Поиск GIF","Введите вверху, например, «кот» или «танец». Только по кнопке или Enter запрос отправится на Wikimedia Commons.")
+            self.media_empty(c,"\u{e721}","Поиск GIF","Попробуйте «кот» или «танец». Лента отправит запрос на Wikimedia Commons, когда вы нажмёте Enter или «Найти GIF».")
         } else if d.matches.is_empty() {
             self.media_empty(
                 c,
                 "\u{e721}",
-                "Нет подходящих GIF",
-                "Попробуйте другое слово или запрос на английском.",
+                "По этому запросу ничего нет",
+                "Попробуйте другое слово, например на английском.",
             );
         }
         for (i, (g, dib)) in d.matches.iter().enumerate() {
@@ -628,7 +628,7 @@ impl App {
         }
         c.pop();
         let note = if d.transfer.is_some() {
-            "Загрузка файла GIF…".into()
+            "Загружаем GIF…".into()
         } else if d.submitted.is_empty() || d.fetching {
             "Wikimedia Commons".into()
         } else {
@@ -638,7 +638,7 @@ impl App {
         c.icon(R(224, bottom + 8, 23, 37), "\u{e71b}", 14, BLUE);
         c.text(
             R(249, bottom + 8, W - 261, 37),
-            "Скопировать источник",
+            "Ссылка на источник",
             13,
             500,
             SUB,

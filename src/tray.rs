@@ -73,7 +73,7 @@ fn identity(hwnd: HWND) -> NOTIFYICONDATAW {
 
 fn data(hwnd: HWND, paused: bool) -> NOTIFYICONDATAW {
     let label = if paused {
-        "Лента • Сбор истории приостановлен"
+        "Лента • История на паузе"
     } else {
         "Лента • Буфер обмена"
     };

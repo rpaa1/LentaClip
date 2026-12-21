@@ -987,9 +987,9 @@ fn main() {
                     a.hist.paused = true;
                     a.toast("Не удалось подключиться к буферу Windows");
                 } else if a.hist.load_failed {
-                    a.toast("Не удалось прочитать историю. Включена пауза");
+                    a.toast("История не открылась. Запись на паузе");
                 } else if a.hist.win_v && !a.win_ok {
-                    a.toast("Win + V недоступно. Откройте параметры");
+                    a.toast("Win + V не работает. Проверьте настройки");
                 }
             }
             if !background {

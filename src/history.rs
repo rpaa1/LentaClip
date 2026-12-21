@@ -403,12 +403,12 @@ impl History {
     ) -> Result<(Vec<u64>, Vec<u64>), &'static str> {
         let chosen: HashSet<_> = ids.iter().copied().collect();
         if limit != 0 && ids.len() > limit {
-            return Err("Выбрано больше записей, чем вмещает папка");
+            return Err("В папке не хватит места. Увеличьте лимит");
         }
         if chosen.len() != ids.len()
             || self.items.iter().filter(|i| chosen.contains(&i.id)).count() != ids.len()
         {
-            return Err("Список записей изменился. Повторите выбор");
+            return Err("Список изменился. Выберите записи заново");
         }
         let mut spare = if limit == 0 {
             usize::MAX
@@ -440,7 +440,7 @@ impl History {
             }
         }
         if pinned > MAX_PINNED {
-            return Err("В избранном помещается до 1024 записей");
+            return Err("В избранном можно хранить до 1024 записей");
         }
         let mut left = self.limit();
         let mut bytes = RECENT_BYTES.min(ALL_BYTES.saturating_sub(pinned_bytes));
