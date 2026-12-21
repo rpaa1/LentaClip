@@ -211,8 +211,15 @@ impl App {
             Kind::Group => {
                 if cmd == 1 {
                     self.open_limit(true)
-                } else {
-                    self.edit = Edit::DropGroup
+                } else if cmd == 2 {
+                    if let Some(i) = self
+                        .hist
+                        .folders
+                        .iter()
+                        .position(|name| name == &self.folder)
+                    {
+                        self.group_action(Act::DeleteGroup(i));
+                    }
                 }
             }
             Kind::Bulk => match cmd {
@@ -284,7 +291,7 @@ impl App {
             Edit::GroupLimit
             | Edit::Folder(_)
             | Edit::DeleteSelected
-            | Edit::DropGroup
+            | Edit::DropGroup(_)
             | Edit::ConfirmMove => return self.accept_group(input),
             Edit::Exclude => {
                 if input.is_empty()
@@ -457,6 +464,7 @@ impl App {
             }
             Act::GroupMenu
             | Act::OpenGroup(_)
+            | Act::DeleteGroup(_)
             | Act::NewFolder
             | Act::BackGroups
             | Act::Delete(_)

@@ -72,6 +72,14 @@ impl App {
         }
         c.icon(r, g, 16, if h { BLUE } else { SUB });
     }
+    pub(super) fn trash_button(&self, c: &mut Canvas, r: R, action: Act) {
+        let hover = self.hit(r, action);
+        if hover {
+            let b = if self.dark { 0x51383d } else { 0xffeaeb };
+            c.rounded(r, 6, b, b);
+        }
+        c.icon(r, "\u{e74d}", 15, if hover { RED } else { SUB });
+    }
     pub(super) fn button(&self, c: &mut Canvas, r: R, t: &str, a: Act, primary: bool) {
         let h = self.hit(r, a);
         let b = match (primary, h) {
@@ -314,13 +322,7 @@ impl App {
             if self.selecting {
                 continue;
             }
-            let trash = R(W - 82, y + 18, 29, 32);
-            let hover = self.hit(trash, Act::Delete(*id));
-            if hover {
-                let b = if self.dark { 0x51383d } else { 0xffeaeb };
-                c.rounded(trash, 6, b, b)
-            }
-            c.icon(trash, "\u{e74d}", 15, if hover { RED } else { SUB });
+            self.trash_button(c, R(W - 82, y + 18, 29, 32), Act::Delete(*id));
             let st = R(W - 113, y + 18, 30, 32);
             let highlight = self.hit(st, Act::Star(*id));
             c.icon(
@@ -458,7 +460,7 @@ impl App {
         }
         if matches!(
             self.edit,
-            Edit::GroupLimit | Edit::DropGroup | Edit::DeleteSelected | Edit::ConfirmMove
+            Edit::GroupLimit | Edit::DropGroup(_) | Edit::DeleteSelected | Edit::ConfirmMove
         ) {
             return self.group_dialog(c);
         }

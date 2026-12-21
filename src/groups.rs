@@ -95,22 +95,27 @@ impl App {
             c.rounded(r, 10, if over { HOT } else { PAPER }, BORDER);
             c.icon(R(24, y + 5, 38, 44), "\u{e8b7}", 22, 0xd69316);
             let f = &self.hist.folders[i];
-            c.text(R(70, y + 4, W - 128, 23), f, 15, 600, INK, LEFT);
+            c.text(R(70, y + 4, W - 164, 23), f, 15, 600, INK, LEFT);
             c.text(
-                R(70, y + 27, W - 128, 20),
+                R(70, y + 27, W - 164, 20),
                 &self.quota(f),
                 12,
                 400,
                 SUB,
                 LEFT,
             );
-            c.icon(R(W - 53, y + 5, 30, 44), "\u{e76c}", 13, SUB);
+            self.trash_button(c, R(W - 86, y + 10, 34, 34), Act::DeleteGroup(i));
+            c.icon(R(W - 50, y + 5, 30, 44), "\u{e76c}", 13, SUB);
         }
         c.pop();
         c.block(R(0, b, W, 53), PAPER);
         c.text(
             R(8, b, W - 16, 52),
-            "Откройте папку, чтобы задать лимит",
+            if matches!(self.hover, Act::DeleteGroup(_)) {
+                "Удалить папку и оставить записи в избранном"
+            } else {
+                "Откройте папку, чтобы задать лимит"
+            },
             13,
             400,
             SUB,
@@ -286,6 +291,10 @@ impl App {
     pub(super) fn group_action(&mut self, a: Act) {
         match a {
             Act::NewFolder => self.new_folder(0),
+            Act::DeleteGroup(i) if self.hist.folders.get(i).is_some() => {
+                self.edit = Edit::DropGroup(i);
+                self.hover = Act::None;
+            }
             Act::OpenGroup(i) => {
                 if let Some(f) = self.hist.folders.get(i) {
                     self.folder = f.clone();
@@ -405,10 +414,22 @@ impl App {
                 }
                 self.hist.set_folder_limit(&self.folder, n);
             }
-            Edit::DropGroup => {
-                self.hist.drop_folder(&self.folder);
-                self.folder.clear();
-                self.query.clear();
+            Edit::DropGroup(i) => {
+                let from_list = self.folder.is_empty();
+                if let Some(name) = self.hist.folders.get(i).cloned() {
+                    self.hist.drop_folder(&name);
+                    if !from_list {
+                        self.folder.clear();
+                        self.query.clear();
+                    }
+                    self.dirty();
+                    self.toast("Папка удалена");
+                }
+                self.edit = Edit::Search;
+                self.restore();
+                self.draft.clear();
+                self.rebuild(!from_list);
+                return;
             }
             _ => return,
         }
@@ -419,6 +440,49 @@ impl App {
         self.rebuild(true);
     }
     pub(super) fn group_dialog(&self, c: &mut Canvas) {
+        if let Edit::DropGroup(i) = self.edit {
+            let Some(name) = self.hist.folders.get(i) else {
+                return;
+            };
+            let y = (self.height - 202) / 2;
+            c.rounded(R(16, y, W - 32, 202), 12, PAPER, BORDER);
+            c.icon(R(32, y + 14, 26, 36), "\u{e74d}", 19, RED);
+            c.text(
+                R(67, y + 14, W - 96, 36),
+                "Удалить папку?",
+                18,
+                600,
+                INK,
+                LEFT,
+            );
+            c.text(R(34, y + 56, W - 68, 26), name, 16, 600, INK, LEFT);
+            c.text(
+                R(34, y + 84, W - 68, 25),
+                "Все записи останутся в избранном.",
+                14,
+                400,
+                SUB,
+                LEFT,
+            );
+            // Keep confirmation away from the trash column in case of a double click.
+            let confirm = R(34, y + 141, 180, 38);
+            let fill = match (self.dark, self.hit(confirm, Act::Accept)) {
+                (true, true) => 0x673d43,
+                (true, false) => 0x51383d,
+                (false, true) => 0xffd8dc,
+                (false, false) => 0xffeaeb,
+            };
+            c.rounded(confirm, 8, fill, fill);
+            c.text(confirm, "Удалить папку", 14, 600, RED, CENTER);
+            self.button(
+                c,
+                R(225, y + 141, W - 259, 38),
+                "Отмена",
+                Act::Cancel,
+                false,
+            );
+            return;
+        }
         if self.edit == Edit::ConfirmMove {
             let Some(p) = &self.pending_move else { return };
             c.rounded(R(15, 86, W - 30, 330), 12, PAPER, BORDER);
@@ -454,7 +518,6 @@ impl App {
         }
         let (title,desc,button)=match self.edit{
         Edit::GroupLimit=>("Лимит папки",format!("«{}»  ·  {}\nУкажите от 1 до 1000 записей или 0, чтобы снять лимит. При заполнении папки старые записи вернутся в историю.",self.folder.chars().take(26).collect::<String>(),self.quota(&self.folder)),if self.limit_confirm.is_some(){"Подтвердить"}else{"Сохранить"}),
-        Edit::DropGroup=>("Удалить папку?",format!("Лента удалит папку «{}». Все записи останутся в избранном.",self.folder),"Удалить папку"),
         _=>("Удалить записи?",format!("Лента удалит {} из истории, папок и избранного. Файлы на диске останутся.",records(self.chosen.len())),"Удалить")
     };
         c.rounded(R(15, 86, W - 30, 348), 12, PAPER, BORDER);
@@ -506,5 +569,102 @@ mod tests {
         ] {
             assert_eq!(records(n), s);
         }
+    }
+}
+
+#[cfg(test)]
+mod folder_ui_tests {
+    use super::*;
+
+    struct HiddenWindow(HWND);
+
+    impl Drop for HiddenWindow {
+        fn drop(&mut self) {
+            unsafe { DestroyWindow(self.0) };
+        }
+    }
+
+    #[test]
+    fn filtered_folder_trash_targets_real_index_and_preserves_favourites() {
+        // No message loop or global shortcuts. Preview mode keeps all data in memory.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                wide("STATIC").as_ptr(),
+                wide("LentaClip folder controls test").as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                W,
+                596,
+                null_mut(),
+                null_mut(),
+                GetModuleHandleW(null()),
+                null(),
+            )
+        };
+        assert!(!hwnd.is_null());
+        let window = HiddenWindow(hwnd);
+        let mut app = App::new(window.0, 96, 596, true);
+        app.hist = History::default();
+        for name in ["Личное", "Адреса"] {
+            assert!(app.hist.add(
+                Payload {
+                    text: format!("Запись из папки «{name}»"),
+                    ..Default::default()
+                },
+                "test.exe".into(),
+            ));
+            let id = app.hist.items[0].id;
+            app.hist.assign(id, name.into());
+        }
+        app.hist.set_folder_limit("Адреса", 10);
+        let kept = app.hist.filtered("", true, "Личное")[0];
+        let moved = app.hist.filtered("", true, "Адреса")[0];
+        let favourites = app.hist.filtered("", true, "");
+        app.action(Act::Tab(3));
+
+        // The first visible row is folder 1, not folder 0.
+        let filter = |app: &mut App| {
+            app.query = "АДРЕС".into();
+            app.rebuild(true);
+            assert_eq!(app.group_ids(), [1]);
+            unsafe { app.paint() };
+        };
+        filter(&mut app);
+        let title = app.hit_test(98, app.list_top() + 20);
+        assert_eq!(title, Act::OpenGroup(1));
+        app.action(title);
+        assert_eq!(app.folder, "Адреса");
+        assert_eq!(app.ids, [moved]);
+        app.action(Act::BackGroups);
+
+        for confirm in [false, true] {
+            filter(&mut app);
+            let trash = app.hit_test(W - 68, app.list_top() + 32);
+            assert_eq!(trash, Act::DeleteGroup(1));
+            app.action(trash);
+            assert_eq!(app.edit, Edit::DropGroup(1));
+            assert_eq!(app.hist.folders, ["Личное", "Адреса"]);
+            unsafe { app.paint() };
+            let y = (app.height - 202) / 2 + 160;
+            let action = app.hit_test(if confirm { 120 } else { 304 }, y);
+            assert_eq!(action, if confirm { Act::Accept } else { Act::Cancel });
+            assert_ne!(app.hit_test(W - 68, y), Act::Accept);
+            app.action(action);
+            assert_eq!(app.edit, Edit::Search);
+            assert!(app.folder.is_empty());
+            assert_eq!(app.query, "АДРЕС");
+            if !confirm {
+                assert_eq!(app.hist.folders, ["Личное", "Адреса"]);
+                assert_eq!(app.hist.folder_limit("Адреса"), 10);
+                assert_eq!(app.hist.get(moved).unwrap().folder, "Адреса");
+            }
+        }
+        assert_eq!(app.hist.folders, ["Личное"]);
+        assert_eq!(app.hist.get(kept).unwrap().folder, "Личное");
+        assert!(app.hist.get(moved).unwrap().folder.is_empty());
+        assert_eq!(app.hist.filtered("", true, ""), favourites);
+        assert_eq!(app.hist.items.len(), 2);
     }
 }

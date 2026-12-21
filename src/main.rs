@@ -80,6 +80,7 @@ enum Act {
     Plain,
     GroupMenu,
     OpenGroup(usize),
+    DeleteGroup(usize),
     NewFolder,
     BackGroups,
     Delete(u64),
@@ -117,7 +118,7 @@ enum Edit {
     Limit,
     GroupLimit,
     ConfirmMove,
-    DropGroup,
+    DropGroup(usize),
     DeleteSelected,
     Exclude,
     Preview(u64),
@@ -592,6 +593,7 @@ impl App {
                         | Act::Delete(_)
                         | Act::Bar
                         | Act::OpenGroup(_)
+                        | Act::DeleteGroup(_)
                         | Act::Gif(_)
                         | Act::Emoji(_)
                         | Act::Attribution(_)
